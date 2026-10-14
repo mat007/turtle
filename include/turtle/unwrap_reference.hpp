@@ -1,6 +1,6 @@
 // http://turtle.sourceforge.net
 //
-// Copyright Alexander Grund 2020
+// Copyright Alexander Grund 2020-2026
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE_1_0.txt or copy at
@@ -9,6 +9,7 @@
 #ifndef MOCK_UNWRAP_REFERENCE_HPP_INCLUDED
 #define MOCK_UNWRAP_REFERENCE_HPP_INCLUDED
 
+#include "config.hpp"
 #include <functional>
 #include <type_traits>
 
