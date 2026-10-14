@@ -1,4 +1,5 @@
-# Copyright 2019-2026 Alexander Grund
+# Copyright Alexander Grund 2019-2026
+#
 # Distributed under the Boost Software License, Version 1.0.
 # See accompanying file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt
 
@@ -89,6 +90,9 @@ foreach(testFile IN LISTS compileFailureTestFiles)
   add_test(NAME compile-${name} COMMAND "${CMAKE_COMMAND}" --build ${CMAKE_BINARY_DIR} --target ${name} --config $<CONFIG>)
   set_tests_properties(compile-${name} PROPERTIES WILL_FAIL TRUE)
 endforeach()
+set_tests_properties(compile-fail_constraint_same_value_of_wrong_type PROPERTIES
+                     WILL_FAIL FALSE # Revert this to only check the output
+                     PASS_REGULAR_EXPRESSION "Type used for mock::same is incompatible with actual type")
 
 # Examples are runnable tests
 file(GLOB_RECURSE exampleFiles CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/doc/example/*.cpp)
