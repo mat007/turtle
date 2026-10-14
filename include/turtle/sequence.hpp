@@ -1,6 +1,7 @@
 // http://turtle.sourceforge.net
 //
 // Copyright Mathieu Champlon 2008
+// Copyright Alexander Grund 2026
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE_1_0.txt or copy at
@@ -14,6 +15,7 @@
 #include <memory>
 
 namespace mock {
+/// Enforces a specific order between two or more expectations
 class sequence
 {
 public:

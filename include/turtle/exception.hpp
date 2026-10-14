@@ -1,6 +1,7 @@
 // http://turtle.sourceforge.net
 //
 // Copyright Mathieu Champlon 2012
+// Copyright Alexander Grund 2026
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE_1_0.txt or copy at
@@ -14,6 +15,7 @@
 #    include <boost/test/execution_monitor.hpp>
 
 namespace mock {
+/// Exception used to abort a running test
 struct exception : virtual boost::execution_aborted
 {};
 } // namespace mock

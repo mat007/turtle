@@ -1,6 +1,7 @@
 // http://turtle.sourceforge.net
 //
 // Copyright Mathieu Champlon 2008
+// Copyright Alexander Grund 2026
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE_1_0.txt or copy at
@@ -41,6 +42,7 @@ namespace detail {
         return e;
     }
 } // namespace detail
+/// Base class for mock objects, enabling composite verify/reset and enhanced logging
 class object
 {
 public:

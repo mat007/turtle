@@ -1,6 +1,7 @@
 // http://turtle.sourceforge.net
 //
 // Copyright Mathieu Champlon 2011
+// Copyright Alexander Grund 2026
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE_1_0.txt or copy at
@@ -13,6 +14,7 @@
 #include "detail/formatter.hpp"
 
 namespace mock {
+/// Wrap a value so it can be streamed to a mock::stream for log output
 template<typename T>
 detail::formatter<T> format(const T& t)
 {
