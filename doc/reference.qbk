@@ -338,14 +338,14 @@ Example :
 
 [section Constraints]
 
-Constraints validate the actual parameter values of a call to a mock object.
+Constraints validate the actual arguments of a call to a mock object.
 
 Synopsis :
 
- MOCK_EXPECT( identifier ).with( constraint );                      // one constraint for all parameters
- MOCK_EXPECT( identifier ).with( constraint_1, constraint_2, ... ); // one constraint for each parameter
+ MOCK_EXPECT( identifier ).with( constraint );                      // one constraint for all arguments
+ MOCK_EXPECT( identifier ).with( constraint_1, constraint_2, ... ); // one constraint for each argument
 
-In the following table 'expected' denotes a user supplied data whereas 'actual' stands for the one or several parameter values received in a call to a mock function.
+In the following table 'expected' denotes a user supplied value whereas 'actual' stands for the one or several arguments received in a call to a mock function.
 
 Constraints :
 
@@ -551,9 +551,10 @@ This section presents a simple means of creating a new constraint.
 
 Synopsis :
 
- MOCK_CONSTRAINT( name, expected_1, expected_2, ..., expression ) // defines a constraint 'name' based on the given 'expression'
+ MOCK_CONSTRAINT( name, param1, param2, ..., expression ) // defines a constraint 'name' based on the given 'expression'
 
-The expression manipulates a received parameter ['actual] in order to implement the constraint, as well as extra optional arguments named ['expected_1], ['expected_2], ...
+The new constraint takes optional parameters named ['param1], ['param2], ... which are stored in the instance.
+The expression processes the received argument ['actual] using those parameters in order to implement the constraint.
 
 Example without any extra argument :
 
