@@ -11,9 +11,7 @@
 #define MOCK_CONSTRAINT_HPP_INCLUDED
 
 #include "config.hpp"
-#include "log.hpp"
-#include "unwrap_reference.hpp"
-#include <boost/preprocessor/array.hpp>
+#include "detail/constraint.hpp"
 #include <boost/preprocessor/control/if.hpp>
 #include <boost/preprocessor/repetition/enum.hpp>
 #include <boost/preprocessor/repetition/enum_binary_params.hpp>
@@ -21,8 +19,6 @@
 #include <boost/preprocessor/repetition/repeat.hpp>
 #include <boost/preprocessor/stringize.hpp>
 #include <boost/preprocessor/variadic/size.hpp>
-#include <functional>
-#include <type_traits>
 
 namespace mock {
 /// Wraps a constraint functor; constraints can be combined with &&, || and negated with !
@@ -33,64 +29,6 @@ struct constraint
     constraint(const Constraint& c) : c_(c) {}
     Constraint c_;
 };
-
-namespace detail {
-    template<typename Lhs, typename Rhs>
-    class and_
-    {
-    public:
-        and_(const Lhs& lhs, const Rhs& rhs) : lhs_(lhs), rhs_(rhs) {}
-        template<typename Actual>
-        bool operator()(const Actual& actual) const
-        {
-            return lhs_(actual) && rhs_(actual);
-        }
-        friend std::ostream& operator<<(std::ostream& s, const and_& a)
-        {
-            return s << "( " << mock::format(a.lhs_) << " && " << mock::format(a.rhs_) << " )";
-        }
-
-    private:
-        Lhs lhs_;
-        Rhs rhs_;
-    };
-
-    template<typename Lhs, typename Rhs>
-    class or_
-    {
-    public:
-        or_(const Lhs& lhs, const Rhs& rhs) : lhs_(lhs), rhs_(rhs) {}
-        template<typename Actual>
-        bool operator()(const Actual& actual) const
-        {
-            return lhs_(actual) || rhs_(actual);
-        }
-        friend std::ostream& operator<<(std::ostream& s, const or_& o)
-        {
-            return s << "( " << mock::format(o.lhs_) << " || " << mock::format(o.rhs_) << " )";
-        }
-
-    private:
-        Lhs lhs_;
-        Rhs rhs_;
-    };
-
-    template<typename Constraint>
-    class not_
-    {
-    public:
-        explicit not_(const Constraint& c) : c_(c) {}
-        template<typename Actual>
-        bool operator()(const Actual& actual) const
-        {
-            return !c_(actual);
-        }
-        friend std::ostream& operator<<(std::ostream& s, const not_& n) { return s << "! " << mock::format(n.c_); }
-
-    private:
-        Constraint c_;
-    };
-} // namespace detail
 
 /// Combine two constraints so the result passes when either operand passes
 template<typename Lhs, typename Rhs>
@@ -129,25 +67,6 @@ const constraint<detail::not_<Constraint>> operator!(const constraint<Constraint
     }                                                                                                            \
     const mock::constraint<detail::Name> Name;
 
-#define MOCK_CONSTRAINT_ASSIGN(z, n, d) expected##n(std::forward<T##n>(e##n))
-
-#define MOCK_CONSTRAINT_UNWRAP_REF(z, n, d) mock::unwrap_ref(expected##n)
-
-#define MOCK_CONSTRAINT_FORMAT(z, n, d) BOOST_PP_IF(n, << ", " <<, ) mock::format(c.expected##n)
-
-#define MOCK_CONSTRAINT_MEMBER(z, n, d) Expected_##n expected##n;
-
-#define MOCK_CONSTRAINT_TPL_TYPE(z, n, d) std::decay_t<const T##n>
-
-#define MOCK_CONSTRAINT_CREF_PARAM(z, n, Args) \
-    const mock::unwrap_reference_t<Expected_##n>& BOOST_PP_ARRAY_ELEM(n, Args)
-
-#define MOCK_CONSTRAINT_ARG(z, n, Args) T##n&& BOOST_PP_ARRAY_ELEM(n, Args)
-
-#define MOCK_CONSTRAINT_ARGS(z, n, Args) T##n&& e##n
-
-#define MOCK_CONSTRAINT_PARAM(z, n, Args) std::forward<T##n>(BOOST_PP_ARRAY_ELEM(n, Args))
-
 #define MOCK_NARY_CONSTRAINT(Name, n, Args, Expr)                                                                   \
     namespace detail {                                                                                              \
         template<BOOST_PP_ENUM_PARAMS(n, typename Expected_)>                                                       \
@@ -181,15 +100,14 @@ const constraint<detail::not_<Constraint>> operator!(const constraint<Constraint
           BOOST_PP_ENUM(n, MOCK_CONSTRAINT_PARAM, (n, Args)));                                                      \
     }
 
-#define MOCK_CONSTRAINT_EXT(Name, n, Args, Expr) \
-    BOOST_PP_IF(n, MOCK_NARY_CONSTRAINT, MOCK_UNARY_CONSTRAINT)(Name, n, Args, Expr)
+/// Define a custom constraint named `Name`, taking `n` arguments with names given as `Params`-tuple
+/// and evaluates the given expression on the actual argument
+/// MOCK_CONSTRAINT_EXT(Name, n, (param1, param1, ...), expression)
+#define MOCK_CONSTRAINT_EXT(Name, n, Params, Expr) \
+    BOOST_PP_IF(n, MOCK_NARY_CONSTRAINT, MOCK_UNARY_CONSTRAINT)(Name, n, Params, Expr)
 
-#define MOCK_CONSTRAINT_AUX_AUX(Name, n, Array) \
-    MOCK_CONSTRAINT_EXT(Name, n, BOOST_PP_ARRAY_TO_TUPLE(BOOST_PP_ARRAY_POP_BACK(Array)), BOOST_PP_ARRAY_ELEM(n, Array))
-
-#define MOCK_CONSTRAINT_AUX(Name, Size, Tuple) MOCK_CONSTRAINT_AUX_AUX(Name, BOOST_PP_DEC(Size), (Size, Tuple))
-
-/// Define a custom constraint named 'name' evaluated by the given expression on the actual argument
+/// Define a custom constraint named `Name` evaluated by the given expression on the actual argument
+/// MOCK_CONSTRAINT(Name, [param1, param1, ...], expression)
 #define MOCK_CONSTRAINT(Name, ...) MOCK_CONSTRAINT_AUX(Name, BOOST_PP_VARIADIC_SIZE(__VA_ARGS__), (__VA_ARGS__))
 
 #endif // MOCK_CONSTRAINT_HPP_INCLUDED

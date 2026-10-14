@@ -1,7 +1,7 @@
 // http://turtle.sourceforge.net
 //
 // Copyright Mathieu Champlon 2008
-// Copyright 2022-2026 Alexander Grund
+// Copyright Alexander Grund 2022-2026
 //
 // Distributed under the Boost Software License, Version 1.0.
 // (See accompanying file LICENSE_1_0.txt or copy at
@@ -18,6 +18,7 @@
 #include <boost/preprocessor/repetition/enum.hpp>
 #include <boost/preprocessor/stringize.hpp>
 #include <type_traits>
+#include <utility>
 
 namespace mock { namespace detail {
     /// Simplified trait to extract the argument type of a function signature with 1 argument
