@@ -101,26 +101,25 @@ namespace mock { namespace detail {
     template<typename Expected>
     struct retrieve
     {
+        using Expected_raw = unwrap_reference_t<Expected>;
+
         explicit retrieve(Expected& expected) : expected_(std::addressof(unwrap_ref(expected))) {}
         template<typename Actual>
-        bool operator()(
-          const Actual& actual,
-          std::enable_if_t<!std::is_convertible<const Actual*, unwrap_reference_t<Expected>>::value>* = 0) const
+        bool operator()(const Actual& actual,
+                        std::enable_if_t<!std::is_convertible<const Actual*, Expected_raw>::value>* = 0) const
         {
             *expected_ = actual;
             return true;
         }
         template<typename Actual>
-        bool operator()(
-          Actual&& actual,
-          std::enable_if_t<!std::is_convertible<const Actual*, unwrap_reference_t<Expected>>::value>* = 0) const
+        bool operator()(Actual&& actual,
+                        std::enable_if_t<!std::is_convertible<const Actual*, Expected_raw>::value>* = 0) const
         {
             *expected_ = std::move(actual);
             return true;
         }
         template<typename Actual>
-        bool operator()(Actual& actual,
-                        std::enable_if_t<std::is_convertible<Actual*, unwrap_reference_t<Expected>>::value>* = 0) const
+        bool operator()(Actual& actual, std::enable_if_t<std::is_convertible<Actual*, Expected_raw>::value>* = 0) const
         {
             *expected_ = std::addressof(actual);
             return true;
@@ -129,7 +128,7 @@ namespace mock { namespace detail {
         {
             return s << "retrieve( " << mock::format(*r.expected_) << " )";
         }
-        unwrap_reference_t<Expected>* expected_;
+        Expected_raw* expected_;
     };
 
     template<typename Expected>
