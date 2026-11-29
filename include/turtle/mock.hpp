@@ -10,8 +10,8 @@
 #ifndef MOCK_MOCK_HPP_INCLUDED
 #define MOCK_MOCK_HPP_INCLUDED
 
-#include "cleanup.hpp"
 #include "config.hpp"
+#include "cleanup.hpp"
 #include "detail/mock_impl.hpp"
 #include "object.hpp"
 #include "reset.hpp"
