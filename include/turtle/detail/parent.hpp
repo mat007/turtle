@@ -12,6 +12,7 @@
 #include "../config.hpp"
 #include "type_name.hpp"
 #include <boost/optional.hpp>
+#include <boost/test/utils/basic_cstring/basic_cstring.hpp>
 #include <boost/test/utils/basic_cstring/io.hpp>
 #include <ostream>
 

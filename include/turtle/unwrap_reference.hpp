@@ -11,7 +11,6 @@
 
 #include "config.hpp"
 #include <functional>
-#include <type_traits>
 
 namespace mock {
 /// Trait that strips std::reference_wrapper from a type, yielding the referenced type

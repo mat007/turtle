@@ -15,8 +15,9 @@
 #include "detail/is_functor.hpp"
 #include "detail/ref_arg.hpp"
 #include "log.hpp"
+#include "unwrap_reference.hpp"
 #include <cstring>
-#include <functional>
+#include <ostream>
 #include <type_traits>
 
 namespace mock {

@@ -17,6 +17,7 @@
 #include "parent.hpp"
 #include "singleton.hpp"
 #include <boost/optional.hpp>
+#include <boost/test/utils/basic_cstring/basic_cstring.hpp>
 #include <map>
 #include <ostream>
 

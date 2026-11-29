@@ -11,6 +11,7 @@
 #define MOCK_CATCH_HPP_INCLUDED
 
 #include <catch.hpp>
+#include <stdexcept>
 
 /// Integration policy that reports mock results through the Catch2 test framework
 template<typename Result>

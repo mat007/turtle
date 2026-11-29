@@ -13,7 +13,6 @@
 #include "config.hpp"
 #include "detail/constraint.hpp"
 #include <boost/preprocessor/control/if.hpp>
-#include <boost/preprocessor/repetition/enum_binary_params.hpp>
 #include <boost/preprocessor/variadic/size.hpp>
 
 /// Define a custom constraint named `Name` evaluated by the given expression on the actual argument

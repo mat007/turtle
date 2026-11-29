@@ -12,7 +12,9 @@
 
 #include "config.hpp"
 #include "cleanup.hpp"
+#include "detail/functor.hpp"
 #include "detail/mock_impl.hpp"
+#include "detail/signature.hpp"
 #include "object.hpp"
 #include "reset.hpp"
 #include "verify.hpp"

@@ -13,6 +13,7 @@
 #include "config.hpp"
 #include <memory>
 #include <ostream>
+#include <string>
 
 namespace mock {
 /// Lightweight wrapper around a std::ostream used to format mock log output

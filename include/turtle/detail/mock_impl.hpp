@@ -10,13 +10,14 @@
 #ifndef MOCK_MOCK_IMPL_HPP_INCLUDED
 #define MOCK_MOCK_IMPL_HPP_INCLUDED
 
+#include "context.hpp"
 #include "function.hpp"
-#include "functor.hpp"
-#include "signature.hpp"
+#include "root.hpp"
 #include "signature_traits.hpp"
 #include "type_name.hpp"
 #include <boost/preprocessor/repetition/enum.hpp>
 #include <boost/preprocessor/stringize.hpp>
+#include <boost/test/utils/basic_cstring/basic_cstring.hpp>
 #include <type_traits>
 #include <utility>
 

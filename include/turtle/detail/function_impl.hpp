@@ -14,6 +14,7 @@
 #include "expectation.hpp"
 #include "mutex.hpp"
 #include "verifiable.hpp"
+#include <boost/test/utils/basic_cstring/basic_cstring.hpp>
 #include <boost/test/utils/lazy_ostream.hpp>
 #include <list>
 #include <memory>
