@@ -15,9 +15,9 @@
 #    include "exception.hpp"
 #    include <boost/exception/enable_current_exception.hpp>
 #    include <boost/test/framework.hpp>
-#    include <boost/test/test_tools.hpp>
+#    include <boost/test/unit_test_log.hpp>
 #    include <boost/test/unit_test_suite.hpp>
-#    include <boost/version.hpp>
+#    include <cstddef>
 
 namespace mock {
 /// Default error policy that forwards mock results to Boost.Test

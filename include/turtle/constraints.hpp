@@ -13,7 +13,8 @@
 #include "config.hpp"
 #include "constraint.hpp"
 #include "detail/constraints.hpp"
-#include <functional>
+#include <cmath>
+#include <utility>
 
 namespace mock {
 /// Constraint that allows any value
