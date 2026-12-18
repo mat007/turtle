@@ -11,9 +11,6 @@
 #include <turtle/constraints.hpp>
 #include <turtle/detail/function.hpp>
 #include <boost/test/unit_test.hpp>
-#ifdef MOCK_THREAD_SAFE
-#    include <boost/thread.hpp>
-#endif
 #include <memory>
 
 BOOST_FIXTURE_TEST_SUITE(mock_function_invocation, mock_error_fixture)
@@ -399,28 +396,3 @@ BOOST_AUTO_TEST_CASE(unique_ptr_is_supported_as_parameter)
 }
 
 BOOST_AUTO_TEST_SUITE_END()
-
-#ifdef MOCK_THREAD_SAFE
-namespace {
-void iterate(mock::detail::function<int()>& f)
-{
-    f.expect().once().returns(0);
-    try
-    {
-        f();
-    } catch(...)
-    {}
-}
-} // namespace
-
-BOOST_FIXTURE_TEST_CASE(function_is_thread_safe, mock_error_fixture)
-{
-    mock::detail::function<int()> f;
-    boost::thread_group group;
-    for(int i = 0; i < 100; ++i)
-        group.create_thread([&f]() { iterate(f); });
-    group.join_all();
-    CHECK_CALLS(100);
-}
-
-#endif // MOCK_THREAD_SAFE

@@ -43,8 +43,18 @@ rule run-test ( name : options * )
 
 rule run-tests
 {
-  for name in [ glob test_*.cpp ] { run-test $(name) ; }
+  for name in [ glob test_*.cpp ]
+  {
+    # Thread safety tests are only run with MOCK_THREAD_SAFE, see below
+    if $(name:B) != test_thread_safety
+    {
+      run-test $(name) ;
+    }
+  }
   for name in [ glob detail/test_*.cpp ] { run-test $(name) ; }
+  run test_thread_safety.cpp /boost//unit_test_framework /boost//thread
+    : : : <define>MOCK_THREAD_SAFE <define>BOOST_THREAD_USES_MOVE <threading>multi
+    : test_thread_safety ;
 }
 
 alias mock_tests : [ run-tests ] ;
