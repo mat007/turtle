@@ -22,6 +22,9 @@
 #        include <boost/thread/recursive_mutex.hpp>
 #    endif
 
+// Lock ordering invariant: root -> object -> function.
+// Global verify() and reset() lock the root, then the object (if any), then the function.
+// Release the child lock before acquiring a parent lock.
 namespace mock { namespace detail {
 #    ifdef MOCK_HDR_MUTEX
     typedef std::recursive_mutex mutex;

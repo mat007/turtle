@@ -142,6 +142,10 @@ Thread safety is not activated by default however defining MOCK_THREAD_SAFE befo
 
 If available the library will rely on the C++11 standard mutexes and locks, otherwise Boost.Thread will be used.
 
+Verify and reset can be called concurrently with calls to mocks, with creation and destruction of mock objects and with setting up expectations, including from several threads at once.
+
+However the mocking must not be used concurrently with itself in conflicting ways: Calling `reset` or removing expectations while another thread calls the same mock can result in an 'unexpected call' error as the expectations are removed concurrently.
+
 [endsect]
 
 [endsect]
