@@ -13,6 +13,7 @@
 #include "../error.hpp"
 #include "expectation.hpp"
 #include "mutex.hpp"
+#include "parent.hpp"
 #include "verifiable.hpp"
 #include <boost/test/utils/basic_cstring/basic_cstring.hpp>
 #include <boost/test/utils/lazy_ostream.hpp>
@@ -124,8 +125,19 @@ namespace mock { namespace detail {
         void reset() override
         {
             lock _(mutex_);
+            // The function can currently be destroyed by another thread and only
+            // waits for the lock we hold: it is then about to remove itself from
+            // its context and check its own expectations, so there is nothing
+            // left to reset here
+            std::shared_ptr<function_impl> guard;
+            try
+            {
+                guard = this->shared_from_this();
+            } catch(const std::bad_weak_ptr&)
+            {
+                return;
+            }
             valid_ = true;
-            std::shared_ptr<function_impl> guard = this->shared_from_this();
             expectations_.clear();
         }
 
@@ -276,11 +288,25 @@ namespace mock { namespace detail {
                  boost::optional<type_name> type,
                  boost::unit_test::const_string name)
         {
-            lock _(mutex_);
-            if(!context_)
+            // The context acquires its own lock and then ours during verify/reset,
+            // so our lock must not be held while calling into the context as the
+            // opposite lock order would deadlock
+            bool isFirstConfiguration;
+            {
+                lock _(mutex_);
+                isFirstConfiguration = !context_;
+                context_ = &c;
+                name_ = name;
+            }
+            if(isFirstConfiguration)
                 c.add(*this);
-            c.add(p, *this, instance, type, name);
-            context_ = &c;
+            // The context computes the naming from all its verifiables, so query
+            // and store it for use in the potentially concurrent error reporting
+            const parent instance_parent = c.add(p, *this, instance, type, name);
+            {
+                lock _(mutex_);
+                parent_ = instance_parent;
+            }
         }
 
         friend std::ostream& operator<<(std::ostream& s, const function_impl& impl)
@@ -294,8 +320,10 @@ namespace mock { namespace detail {
             lazy_context(const function_impl* impl) : impl_(impl) {}
             friend std::ostream& operator<<(std::ostream& s, const lazy_context& c)
             {
+                // Stream the locally stored naming: querying the context would
+                // acquire its lock which must not be done while holding ours
                 if(c.impl_->context_)
-                    c.impl_->context_->serialize(s, *c.impl_);
+                    s << c.impl_->parent_ << c.impl_->name_;
                 else
                     s << '?';
                 return s;
@@ -317,6 +345,8 @@ namespace mock { namespace detail {
 
         std::list<expectation_type> expectations_;
         context* context_ = nullptr;
+        parent parent_;
+        boost::unit_test::const_string name_;
         mutable bool valid_ = true;
         const int exceptions_;
         const std::shared_ptr<mutex> mutex_;

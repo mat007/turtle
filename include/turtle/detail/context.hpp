@@ -10,7 +10,7 @@
 #define MOCK_CONTEXT_HPP_INCLUDED
 
 #include "../config.hpp"
-#include "type_name.hpp"
+#include "parent.hpp"
 #include <boost/optional.hpp>
 #include <boost/test/utils/basic_cstring/basic_cstring.hpp>
 #include <ostream>
@@ -27,11 +27,13 @@ namespace mock { namespace detail {
 
         virtual ~context() = default;
 
-        virtual void add(const void* p,
-                         verifiable& v,
-                         boost::unit_test::const_string instance,
-                         boost::optional<type_name> type,
-                         boost::unit_test::const_string name) = 0;
+        /// Registers the verifiable with the given naming information and returns
+        /// the parent naming context computed from all verifiables of this context
+        virtual parent add(const void* p,
+                           verifiable& v,
+                           boost::unit_test::const_string instance,
+                           boost::optional<type_name> type,
+                           boost::unit_test::const_string name) = 0;
         virtual void add(verifiable& v) = 0;
         virtual void remove(verifiable& v) = 0;
 

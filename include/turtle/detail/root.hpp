@@ -25,17 +25,18 @@ namespace mock { namespace detail {
     class root_t : public singleton<root_t>, public context
     {
     public:
-        void add(const void* p,
-                 verifiable& v,
-                 boost::unit_test::const_string instance,
-                 boost::optional<type_name> type,
-                 boost::unit_test::const_string name) override
+        parent add(const void* p,
+                   verifiable& v,
+                   boost::unit_test::const_string instance,
+                   boost::optional<type_name> type,
+                   boost::unit_test::const_string name) override
         {
             scoped_lock _(mutex_);
             auto it = children_.lower_bound(&v);
             if(it == children_.end() || children_.key_comp()(&v, it->first))
                 it = children_.insert(it, std::make_pair(&v, counter_child(parents_, p)));
             it->second.update(instance, type, name);
+            return it->second.get();
         }
         void add(verifiable& v) override
         {
@@ -97,6 +98,7 @@ namespace mock { namespace detail {
             {
                 child_.update(it_->second.first, instance, type, name);
             }
+            const parent& get() const { return it_->second.first; }
             friend std::ostream& operator<<(std::ostream& s, const counter_child& c) { return s << c.child_; }
 
         private:
