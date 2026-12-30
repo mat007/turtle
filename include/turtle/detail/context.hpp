@@ -27,13 +27,13 @@ namespace mock { namespace detail {
 
         virtual ~context() = default;
 
-        /// Registers the verifiable with the given naming information and returns
-        /// the parent naming context associated with this verifiable
+        /// Update the diagnostic name and return a snapshot of the parent name.
         virtual parent add(const void* p,
                            verifiable& v,
                            boost::unit_test::const_string instance,
                            boost::optional<type_name> type,
                            boost::unit_test::const_string name) = 0;
+        /// Register the child for verify() and reset().
         virtual void add(verifiable& v) = 0;
         virtual void remove(verifiable& v) = 0;
 

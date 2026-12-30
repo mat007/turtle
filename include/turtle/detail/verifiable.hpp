@@ -10,6 +10,8 @@
 #define MOCK_VERIFIABLE_HPP_INCLUDED
 
 #include "../config.hpp"
+#include "context.hpp"
+#include "mutex.hpp"
 
 namespace mock { namespace detail {
     class verifiable
@@ -23,6 +25,35 @@ namespace mock { namespace detail {
         virtual bool verify() const = 0;
 
         virtual void reset() = 0;
+
+    protected:
+        // Call without holding the child lock.
+        void register_with(context& c)
+        {
+            const auto register_child = [&] {
+                c.add(*this);
+                context_ = &c;
+            };
+#ifdef MOCK_THREAD_SAFE
+            call_once(registration_, register_child);
+#else
+            if(!context_)
+                register_child();
+#endif
+        }
+
+        // Remove the child before the derived destructor releases its members.
+        void unregister()
+        {
+            if(context_)
+                context_->remove(*this);
+        }
+
+    private:
+#ifdef MOCK_THREAD_SAFE
+        once_flag registration_{};
+#endif
+        context* context_ = nullptr;
     };
 }} // namespace mock::detail
 

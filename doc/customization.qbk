@@ -136,15 +136,23 @@ A custom policy for [@https://github.com/philsquared/Catch Catch] is provided an
 
 [section Thread safety]
 
-Thread safety is not activated by default however defining MOCK_THREAD_SAFE before including the library will make creations and calls to mock objects thread-safe :
+Thread safety is disabled by default. To enable it, define `MOCK_THREAD_SAFE` before including the library.
 
 [thread_safe]
 
-If available the library will rely on the C++11 standard mutexes and locks, otherwise Boost.Thread will be used.
+The library uses standard C++ synchronization primitives when available and Boost.Thread otherwise.
 
-Verify and reset can be called concurrently with calls to mocks, with creation and destruction of mock objects and with setting up expectations, including from several threads at once.
+With thread safety enabled, multiple threads can call `mock::verify()` and `mock::reset()` while other threads create or destroy mock objects, set expectations or call mock functions.
 
-However the mocking must not be used concurrently with itself in conflicting ways: Calling `reset` or removing expectations while another thread calls the same mock can result in an 'unexpected call' error as the expectations are removed concurrently.
+Synchronize operations when their order matters. For example, if `mock::reset()` clears an expectation before another thread calls the mock, the call can fail with 'unexpected call'.
+
+[warning An action or constraint may call another mocked function or set up an expectation. But you must avoid verifying or resetting the mocks involved from another thread while the outer call is in progress. This includes global calls to `mock::verify()` and `mock::reset()`.]
+
+For example, suppose an action for `m.first()` calls `m.second()`.
+If another thread starts `mock::verify(m)` during the action, verification can end up waiting for `m.first()` to return while `m.second()` waits for verification to finish.
+This deadlock is possible even if both expectations were set up in advance.
+
+One simple way to avoid this is to join the worker threads before verifying or resetting the mocks.
 
 [endsect]
 

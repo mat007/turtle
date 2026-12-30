@@ -16,6 +16,7 @@
 
 #include <boost/atomic/atomic.hpp>
 #include <boost/thread.hpp>
+#include <boost/thread/barrier.hpp>
 #include <atomic>
 
 namespace {
@@ -23,6 +24,13 @@ MOCK_CLASS(my_mock)
 {
     MOCK_METHOD(my_method, 1, int(int), my_tag)
 };
+
+MOCK_CLASS(registration_mock)
+{
+    MOCK_METHOD(first, 0, void())
+    MOCK_METHOD(second, 0, void())
+};
+
 constexpr auto ITER_COUNT = 100000;    // Number of iterations done to trigger race
 constexpr auto MAX_THREAD_COUNT = 100; // (max) number of threads run in parallel to trigger race
 
@@ -54,8 +62,7 @@ namespace {
 void create_functor(int i)
 {
     mock::detail::functor<void(int)> f;
-    // Ensure the 2nd functor of the pair is created while the 1st one still exists
-    // (they share the underlying function and are linked via a global mutex)
+    // Give other threads a chance to contend for the mutex between the two constructors.
     boost::this_thread::sleep(boost::posix_time::milliseconds(10));
     mock::detail::functor<void(int)> f_mock;
     MOCK_EXPECT(f).once().with(i);
@@ -80,8 +87,8 @@ namespace {
 void call_mock(my_mock& m, boost::atomic<int>& errors)
 {
     MOCK_EXPECT(m.my_tag).once().with(3).returns(42);
-    // BOOST_TEST is not thread-safe, so don't assert from the worker threads
-    // collect the result and check it after join_all()
+    // BOOST_TEST is not thread-safe, so don't assert from the worker threads.
+    // Collect the result and check it after join_all()
     if(m.my_method(3) != 42)
         ++errors;
 }
@@ -97,6 +104,32 @@ BOOST_FIXTURE_TEST_CASE(mock_class_is_thread_safe, mock_error_fixture)
     group.join_all();
     BOOST_TEST(errors == 0);
     CHECK_CALLS(MAX_THREAD_COUNT);
+}
+
+BOOST_FIXTURE_TEST_CASE(reset_sees_completed_expectations_during_first_registration, mock_error_fixture)
+{
+    for(int i = 0; i < MAX_THREAD_COUNT; ++i)
+    {
+        registration_mock m;
+        boost::barrier start(2);
+        boost::thread setup([&] {
+            start.wait();
+            // Race registration of the same function or of two functions sharing one object.
+            if(i % 2 == 0)
+                MOCK_EXPECT(m.first);
+            else
+                MOCK_EXPECT(m.second);
+        });
+
+        start.wait();
+        MOCK_EXPECT(m.first).once();
+        mock::reset();
+        setup.join();
+
+        // Only the once() expectation requires a call. It must have been cleared
+        // even if the other thread was still configuring its expectation at reset.
+        BOOST_TEST(MOCK_VERIFY(m.first));
+    }
 }
 
 namespace {
@@ -122,9 +155,8 @@ BOOST_FIXTURE_TEST_CASE(function_is_thread_safe, mock_error_fixture)
 }
 
 // Regression test for https://github.com/mat007/turtle/issues/145
-// Previously, configuring a mock re-registered it with its context on every call,
-// taking the function lock followed by the object/root locks, whereas
-// mock::verify() takes root -> object -> function - ABBA deadlock.
+// Updating the name on each call used to lock the function before the object.
+// mock::verify() takes those locks in the opposite order -> ABBA deadlock
 BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_calls, mock_error_fixture)
 {
     my_mock m;
@@ -157,8 +189,7 @@ namespace {
 MOCK_FUNCTION(free_func, 1, int(int))
 } // namespace
 
-// Equivalent test with a free function:
-// it registers with the root context directly instead of via a mock object
+// Equivalent test with a free function (registers directly with the root context)
 BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_free_function_calls, mock_error_fixture)
 {
     MOCK_EXPECT(free_func).returns(42);
@@ -186,9 +217,8 @@ BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_free_function_call
     mock_error_data.call_count = 0;
 }
 
-// Mock objects register with the root context on creation and remove themselves
-// from it on destruction, which must not deadlock against mock::verify() holding
-// the root lock and locking each object
+// Objects register with the root when their first method is configured and
+// unregister on destruction. Both operations can race with global verification and must not deadlock.
 BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_mock_creation_and_destruction, mock_error_fixture)
 {
     my_mock m;
@@ -211,7 +241,7 @@ BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_mock_creation_and_
     CHECK_CALLS(ITER_COUNT);
 }
 
-// Combination of the 2 scenarios above to also cover interactions between them
+// Verify no deadlock while one thread calls an existing mock and another creates and destroys mocks.
 BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_calls_and_mock_creation, mock_error_fixture)
 {
     my_mock m;
@@ -249,8 +279,7 @@ BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_calls_and_mock_cre
     mock_error_data.call_count = 0;
 }
 
-// mock::reset() must not deadlock or fail when mock objects are created,
-// configured and destroyed concurrently
+// Reset while another thread creates, configures and destroys mock objects. Must not deadlock.
 BOOST_FIXTURE_TEST_CASE(reset_is_thread_safe_with_concurrent_mock_creation_and_destruction, mock_error_fixture)
 {
     my_mock m;
@@ -281,7 +310,7 @@ BOOST_FIXTURE_TEST_CASE(mock_creation_inside_a_constraint_is_thread_safe, mock_e
     my_mock m;
     MOCK_EXPECT(m.my_tag)
       .with([](int) {
-          // constructed & destroyed while the function lock is held
+          // Constructed & destroyed while the function lock is held
           // But must NOT configure expectations if a verify/reset may be run concurrently!
           my_mock helper;
           return true;
@@ -311,12 +340,13 @@ BOOST_FIXTURE_TEST_CASE(mock_creation_inside_a_constraint_is_thread_safe, mock_e
     mock_error_data.call_count = 0;
 }
 
-// A call failing its expectation reports the error while the function lock is
-// held, which must not deadlock against a concurrent mock::verify()
+// Reporting an unexpected call under the function lock must not deadlock with mock::verify().
 BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_failing_calls, mock_error_fixture)
 {
     my_mock m;
-    MOCK_EXPECT(m.my_tag).once().returns(42); // calls beyond the first fail
+    MOCK_EXPECT(m.my_tag).once().returns(42);
+    // Satisfy the expectation before verify() can report it as unfulfilled.
+    BOOST_REQUIRE(m.my_method(3) == 42);
 
     std::atomic<bool> stop{ false };
     boost::thread caller([&] {
@@ -335,13 +365,13 @@ BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_failing_calls, moc
 
     stop = true;
     caller.join();
-    // The first call succeeds, all subsequent ones fail with 'unexpected call'
-    // which is the expected outcome of this scenario
+    BOOST_TEST(mock_error_data.call_count == 1);
     BOOST_TEST(mock_error_data.error_count > 0);
+    BOOST_TEST(mock_error_data.last_message == "unexpected call");
     mock_error_data.reset();
 }
 
-// Same as above, but the expectation is removed concurrently by mock::reset()
+// Calls become unexpected once (a concurrent) mock::reset() clears the expectation.
 BOOST_FIXTURE_TEST_CASE(reset_is_thread_safe_with_concurrent_failing_calls, mock_error_fixture)
 {
     my_mock m;
@@ -364,8 +394,7 @@ BOOST_FIXTURE_TEST_CASE(reset_is_thread_safe_with_concurrent_failing_calls, mock
 
     stop = true;
     caller.join();
-    // The expectation is cleared by the first reset, so all subsequent calls fail
-    // with 'unexpected call' which is the expected outcome of this scenario
     BOOST_TEST(mock_error_data.error_count > 0);
+    BOOST_TEST(mock_error_data.last_message == "unexpected call");
     mock_error_data.reset();
 }
