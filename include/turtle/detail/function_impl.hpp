@@ -288,7 +288,7 @@ namespace mock { namespace detail {
         {
             // Complete both context operations before taking the function lock.
             register_with(c);
-            const parent instance_parent = c.add(p, *this, instance, type, name);
+            const parent instance_parent = c.update_diagnostic(p, *this, instance, type, name);
             lock _(mutex_);
             parent_ = instance_parent;
             name_ = name;

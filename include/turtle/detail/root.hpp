@@ -25,11 +25,11 @@ namespace mock { namespace detail {
     class root_t : public singleton<root_t>, public context
     {
     public:
-        parent add(const void* p,
-                   verifiable& v,
-                   boost::unit_test::const_string instance,
-                   boost::optional<type_name> type,
-                   boost::unit_test::const_string name) override
+        parent update_diagnostic(const void* p,
+                                 verifiable& v,
+                                 boost::unit_test::const_string instance,
+                                 boost::optional<type_name> type,
+                                 boost::unit_test::const_string name) override
         {
             scoped_lock _(mutex_);
             auto it = children_.lower_bound(&v);

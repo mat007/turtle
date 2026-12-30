@@ -27,11 +27,11 @@ namespace mock { namespace detail {
 
         ~object_impl() override { unregister(); }
 
-        parent add(const void* /*p*/,
-                   verifiable& v,
-                   boost::unit_test::const_string instance,
-                   boost::optional<type_name> type,
-                   boost::unit_test::const_string name) override
+        parent update_diagnostic(const void* /*p*/,
+                                 verifiable& v,
+                                 boost::unit_test::const_string instance,
+                                 boost::optional<type_name> type,
+                                 boost::unit_test::const_string name) override
         {
             lock _(mutex_);
             children_[&v].update(parent_, instance, type, name);

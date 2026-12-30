@@ -28,11 +28,11 @@ namespace mock { namespace detail {
         virtual ~context() = default;
 
         /// Update the diagnostic name and return a snapshot of the parent name.
-        virtual parent add(const void* p,
-                           verifiable& v,
-                           boost::unit_test::const_string instance,
-                           boost::optional<type_name> type,
-                           boost::unit_test::const_string name) = 0;
+        virtual parent update_diagnostic(const void* p,
+                                         verifiable& v,
+                                         boost::unit_test::const_string instance,
+                                         boost::optional<type_name> type,
+                                         boost::unit_test::const_string name) = 0;
         /// Register the child for verify() and reset().
         virtual void add(verifiable& v) = 0;
         virtual void remove(verifiable& v) = 0;
