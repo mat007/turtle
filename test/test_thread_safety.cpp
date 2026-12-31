@@ -97,7 +97,7 @@ void call_mock(my_mock& m, boost::atomic<int>& errors)
 BOOST_FIXTURE_TEST_CASE(mock_class_is_thread_safe, mock_error_fixture)
 {
     my_mock m;
-    boost::atomic<int> errors{ 0 };
+    std::atomic<int> errors{ 0 };
     boost::thread_group group;
     for(int i = 0; i < MAX_THREAD_COUNT; ++i)
         group.create_thread([&m, &errors]() { call_mock(m, errors); });
@@ -108,28 +108,46 @@ BOOST_FIXTURE_TEST_CASE(mock_class_is_thread_safe, mock_error_fixture)
 
 BOOST_FIXTURE_TEST_CASE(reset_sees_completed_expectations_during_first_registration, mock_error_fixture)
 {
-    for(int i = 0; i < MAX_THREAD_COUNT; ++i)
-    {
-        registration_mock m;
-        boost::barrier start(2);
-        boost::thread setup([&] {
-            start.wait();
+    std::atomic<registration_mock*> current{ nullptr };
+    boost::barrier done(2);
+    boost::thread setup([&] {
+        for(int i = 0; i < ITER_COUNT; ++i)
+        {
+            registration_mock* p;
+            // Busy wait until main thread has created a new mock and is about to register an expectation
+            do
+            {
+                boost::this_thread::yield();
+                p = current.load();
+            } while(!p);
+            auto& m = *p;
+            current = nullptr;
             // Race registration of the same function or of two functions sharing one object.
             if(i % 2 == 0)
                 MOCK_EXPECT(m.first);
             else
                 MOCK_EXPECT(m.second);
-        });
+            done.wait();
+        }
+    });
 
-        start.wait();
+    for(int i = 0; i < ITER_COUNT; ++i)
+    {
+        registration_mock m;
+        current = &m;
+        // Busy wait until worker thread is also about to register expectation
+        while(current.load())
+            boost::this_thread::yield();
+
+        // Register this and reset right after, either can race with the other thread's registration.
         MOCK_EXPECT(m.first).once();
         mock::reset();
-        setup.join();
-
-        // Only the once() expectation requires a call. It must have been cleared
-        // even if the other thread was still configuring its expectation at reset.
+        done.wait();
+        // -> once() expectation was always reset, the other thread's expectation (any number of calls)
+        // may have happened before or after the reset. In any case there are no unfulfilled expectations.
         BOOST_TEST(MOCK_VERIFY(m.first));
     }
+    setup.join();
 }
 
 namespace {
@@ -163,17 +181,19 @@ BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_calls, mock_error_
     MOCK_EXPECT(m.my_tag).returns(42);
 
     std::atomic<bool> stop{ false };
+    boost::barrier start(2);
     boost::thread caller([&] {
-        while(!stop)
+        start.wait();
+        do
         {
             try
             {
                 m.my_method(3);
             } catch(...)
             {}
-        }
+        } while(!stop);
     });
-
+    start.wait();
     for(int i = 0; i < ITER_COUNT; ++i)
         mock::verify();
 
@@ -195,17 +215,19 @@ BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_free_function_call
     MOCK_EXPECT(free_func).returns(42);
 
     std::atomic<bool> stop{ false };
+    boost::barrier start(2);
     boost::thread caller([&] {
-        while(!stop)
+        start.wait();
+        do
         {
             try
             {
                 free_func(3);
             } catch(...)
             {}
-        }
+        } while(!stop);
     });
-
+    start.wait();
     for(int i = 0; i < ITER_COUNT; ++i)
         mock::verify();
 
@@ -248,17 +270,20 @@ BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_calls_and_mock_cre
     MOCK_EXPECT(m.my_tag).returns(42);
 
     std::atomic<bool> stop{ false };
+    boost::barrier start(3);
     boost::thread caller([&] {
-        while(!stop)
+        start.wait();
+        do
         {
             try
             {
                 m.my_method(3);
             } catch(...)
             {}
-        }
+        } while(!stop);
     });
     boost::thread churn([&] {
+        start.wait();
         for(int i = 0; i < ITER_COUNT; ++i)
         {
             my_mock m2;
@@ -266,7 +291,7 @@ BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_calls_and_mock_cre
             m2.my_method(3);
         }
     });
-
+    start.wait();
     for(int i = 0; i < ITER_COUNT; ++i)
         mock::verify();
 
@@ -318,17 +343,19 @@ BOOST_FIXTURE_TEST_CASE(mock_creation_inside_a_constraint_is_thread_safe, mock_e
       .returns(42);
 
     std::atomic<bool> stop{ false };
+    boost::barrier start(2);
     boost::thread caller([&] {
-        while(!stop)
+        start.wait();
+        do
         {
             try
             {
                 m.my_method(3);
             } catch(...)
             {}
-        }
+        } while(!stop);
     });
-
+    start.wait();
     for(int i = 0; i < ITER_COUNT; ++i)
         mock::verify();
 
@@ -349,17 +376,19 @@ BOOST_FIXTURE_TEST_CASE(verify_is_thread_safe_with_concurrent_failing_calls, moc
     BOOST_REQUIRE(m.my_method(3) == 42);
 
     std::atomic<bool> stop{ false };
+    boost::barrier start(2);
     boost::thread caller([&] {
-        while(!stop)
+        start.wait();
+        do
         {
             try
             {
                 m.my_method(3);
             } catch(...)
             {}
-        }
+        } while(!stop);
     });
-
+    start.wait();
     for(int i = 0; i < ITER_COUNT; ++i)
         mock::verify();
 
@@ -378,18 +407,26 @@ BOOST_FIXTURE_TEST_CASE(reset_is_thread_safe_with_concurrent_failing_calls, mock
     MOCK_EXPECT(m.my_tag).returns(42);
 
     std::atomic<bool> stop{ false };
+    boost::barrier start(2), first_reset(2);
     boost::thread caller([&] {
-        while(!stop)
-        {
+        const auto call = [&] {
             try
             {
                 m.my_method(3);
             } catch(...)
             {}
-        }
+        };
+        start.wait();
+        call();
+        first_reset.wait();
+        do
+            call();
+        while(!stop);
     });
-
-    for(int i = 0; i < ITER_COUNT; ++i)
+    start.wait();
+    mock::reset();
+    first_reset.wait();
+    for(int i = 1; i < ITER_COUNT; ++i)
         mock::reset();
 
     stop = true;
