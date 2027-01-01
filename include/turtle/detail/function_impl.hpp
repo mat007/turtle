@@ -13,6 +13,7 @@
 #include "../error.hpp"
 #include "expectation.hpp"
 #include "mutex.hpp"
+#include "parent.hpp"
 #include "verifiable.hpp"
 #include <boost/test/utils/basic_cstring/basic_cstring.hpp>
 #include <boost/test/utils/lazy_ostream.hpp>
@@ -99,8 +100,7 @@ namespace mock { namespace detail {
                     }
                 }
             }
-            if(context_)
-                context_->remove(*this);
+            unregister();
         }
 
         bool verify() const override
@@ -124,8 +124,18 @@ namespace mock { namespace detail {
         void reset() override
         {
             lock _(mutex_);
+            std::shared_ptr<function_impl> guard;
+            try
+            {
+                // Clearing expectations can release the last external owner.
+                guard = this->shared_from_this();
+            } catch(const std::bad_weak_ptr&)
+            {
+                // The last owner is gone, but the context lock still prevents unregistration.
+                // There is nothing left to reset here as the destructor takes care of the expectations.
+                return;
+            }
             valid_ = true;
-            std::shared_ptr<function_impl> guard = this->shared_from_this();
             expectations_.clear();
         }
 
@@ -276,11 +286,12 @@ namespace mock { namespace detail {
                  boost::optional<type_name> type,
                  boost::unit_test::const_string name)
         {
+            // Complete both context operations before taking the function lock.
+            register_with(c);
+            const parent instance_parent = c.update_diagnostic(p, *this, instance, type, name);
             lock _(mutex_);
-            if(!context_)
-                c.add(*this);
-            c.add(p, *this, instance, type, name);
-            context_ = &c;
+            parent_ = instance_parent;
+            name_ = name;
         }
 
         friend std::ostream& operator<<(std::ostream& s, const function_impl& impl)
@@ -294,11 +305,8 @@ namespace mock { namespace detail {
             lazy_context(const function_impl* impl) : impl_(impl) {}
             friend std::ostream& operator<<(std::ostream& s, const lazy_context& c)
             {
-                if(c.impl_->context_)
-                    c.impl_->context_->serialize(s, *c.impl_);
-                else
-                    s << '?';
-                return s;
+                // Error reporting can hold the function lock (see above operator<<), so it must not lock the context.
+                return s << c.impl_->parent_ << c.impl_->name_;
             }
             const function_impl* impl_;
         };
@@ -316,7 +324,8 @@ namespace mock { namespace detail {
         };
 
         std::list<expectation_type> expectations_;
-        context* context_ = nullptr;
+        parent parent_;
+        boost::unit_test::const_string name_ = "?";
         mutable bool valid_ = true;
         const int exceptions_;
         const std::shared_ptr<mutex> mutex_;

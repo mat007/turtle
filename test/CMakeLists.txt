@@ -45,6 +45,8 @@ endif()
 
 # Regular unit tests in variations
 file(GLOB_RECURSE testFiles CONFIGURE_DEPENDS test_*.cpp)
+# Multi-threading tests only make sense with MOCK_THREAD_SAFE and are added separately below
+list(REMOVE_ITEM testFiles "${CMAKE_CURRENT_SOURCE_DIR}/test_thread_safety.cpp")
 set(testsUsingUndefinedCPP test_actions_on_function test_integration)
 foreach(testFile IN LISTS testFiles)
   get_filename_component(name ${testFile} NAME_WE)
@@ -67,6 +69,14 @@ foreach(testFile IN LISTS testFiles)
   target_link_libraries(${name}_thread_safe PRIVATE Boost::thread)
   target_compile_definitions(${name}_thread_safe PRIVATE MOCK_THREAD_SAFE)
 endforeach()
+
+# Multi-threading tests. Only built with MOCK_THREAD_SAFE as they do not make sense otherwise
+add_executable(test_thread_safety test_thread_safety.cpp)
+target_link_libraries(test_thread_safety PRIVATE turtle::turtle TurtleTestMain Boost::thread)
+target_compile_definitions(test_thread_safety PRIVATE MOCK_THREAD_SAFE)
+add_test(NAME test_thread_safety COMMAND test_thread_safety)
+# Guard against deadlocks hanging the test suite forever
+set_tests_properties(test_thread_safety PROPERTIES TIMEOUT 120)
 
 set_tests_properties(test_error_policy PROPERTIES
                      PASS_REGULAR_EXPRESSION "untriggered expectation: f_unfullfilled")

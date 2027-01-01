@@ -19,16 +19,24 @@
 #        include <mutex>
 #    else
 #        include <boost/thread/lock_guard.hpp>
+#        include <boost/thread/once.hpp>
 #        include <boost/thread/recursive_mutex.hpp>
 #    endif
 
+// Lock ordering invariant: root -> object -> function.
+// Global verify() and reset() lock the root, then the object (if any), then the function.
+// Release the child lock before acquiring a parent lock.
 namespace mock { namespace detail {
 #    ifdef MOCK_HDR_MUTEX
     typedef std::recursive_mutex mutex;
     typedef std::lock_guard<mutex> scoped_lock;
+    using std::call_once;
+    using std::once_flag;
 #    else
     typedef boost::recursive_mutex mutex;
     typedef boost::lock_guard<mutex> scoped_lock;
+    using boost::call_once;
+    using boost::once_flag;
 #    endif
 
     struct lock

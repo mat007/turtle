@@ -25,19 +25,22 @@ namespace mock { namespace detail {
     public:
         object_impl() : mutex_(std::make_shared<mutex>()) {}
 
-        void add(const void* /*p*/,
-                 verifiable& v,
-                 boost::unit_test::const_string instance,
-                 boost::optional<type_name> type,
-                 boost::unit_test::const_string name) override
+        ~object_impl() override { unregister(); }
+
+        parent update_diagnostic(const void* /*p*/,
+                                 verifiable& v,
+                                 boost::unit_test::const_string instance,
+                                 boost::optional<type_name> type,
+                                 boost::unit_test::const_string name) override
         {
             lock _(mutex_);
-            if(children_.empty())
-                detail::root.add(*this);
             children_[&v].update(parent_, instance, type, name);
+            return parent_;
         }
         void add(verifiable& v) override
         {
+            // Register on first use, before taking the object lock.
+            register_with(detail::root);
             lock _(mutex_);
             group_.add(v);
         }
@@ -46,8 +49,6 @@ namespace mock { namespace detail {
             lock _(mutex_);
             group_.remove(v);
             children_.erase(&v);
-            if(children_.empty())
-                detail::root.remove(*this);
         }
 
         void serialize(std::ostream& s, const verifiable& v) const override
@@ -68,7 +69,17 @@ namespace mock { namespace detail {
         void reset() override
         {
             lock _(mutex_);
-            std::shared_ptr<object_impl> guard = shared_from_this();
+            std::shared_ptr<object_impl> guard;
+            try
+            {
+                // Clearing expectations can release the last external owner.
+                guard = shared_from_this();
+            } catch(const std::bad_weak_ptr&)
+            {
+                // The last owner is gone, but the root lock still prevents unregistration.
+                // In that case there is nothing left to reset.
+                return;
+            }
             group_.reset();
         }
 
