@@ -14,7 +14,6 @@
 #    error "This test must be compiled with MOCK_THREAD_SAFE defined"
 #endif
 
-#include <boost/atomic/atomic.hpp>
 #include <boost/thread.hpp>
 #include <boost/thread/barrier.hpp>
 #include <atomic>
@@ -84,7 +83,7 @@ BOOST_FIXTURE_TEST_CASE(mock_functor_creation_is_thread_safe, mock_error_fixture
 }
 
 namespace {
-void call_mock(my_mock& m, boost::atomic<int>& errors)
+void call_mock(my_mock& m, std::atomic<int>& errors)
 {
     MOCK_EXPECT(m.my_tag).once().with(3).returns(42);
     // BOOST_TEST is not thread-safe, so don't assert from the worker threads.
