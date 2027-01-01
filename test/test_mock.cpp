@@ -10,6 +10,8 @@
 #include <turtle/mock.hpp>
 #include <boost/test/unit_test.hpp>
 #include <functional>
+#include <map>
+#include <utility>
 
 namespace {
 template<typename T>
