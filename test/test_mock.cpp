@@ -98,7 +98,7 @@ BOOST_FIXTURE_TEST_CASE(mock_const_conversion_operator, mock_error_fixture)
 namespace {
 MOCK_CLASS(mock_class_with_non_const_conversion_operator)
 {
-    MOCK_CONST_CONVERSION_OPERATOR(operator, int, conversion)
+    MOCK_NON_CONST_CONVERSION_OPERATOR(operator, int, conversion)
 };
 } // namespace
 
